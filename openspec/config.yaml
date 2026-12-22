@@ -1,0 +1,6 @@
+schema: spec-driven
+context: |
+  A single graded collectible auction for two demo bidders.
+  Use FastAPI, SQLAlchemy and file-backed SQLite with a React TypeScript client.
+  Write English specifications. Define observable outcomes and failure cases.
+  Keep submission credentials and private assessment material outside the repository.
