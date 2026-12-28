@@ -6,10 +6,10 @@ The FastAPI backend is ready for local use. The React client implements the [Ope
 
 ## Run the API
 
-Use Python 3.13, uv and SQLite 3.37 or later. Run these commands from the repository root. The seed command recreates the tables in `backend/auction.db`, resetting all bids, receipts, demo users and the XP rule history, and starts a five-minute sale. Rerun it after pulling schema changes. Stop the server before reseeding.
+Use Python 3.13, uv and SQLite 3.37 or later. Run these commands from the repository root. The seed command recreates the tables in `server/auction.db`, resetting all bids, receipts, demo users and the XP rule history, and starts a five-minute sale. Rerun it after pulling schema changes. Stop the server before reseeding.
 
 ```sh
-cd backend
+cd server
 uv sync --locked
 uv run --locked python -m app.seed
 uv run --locked uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 5
@@ -56,7 +56,7 @@ To watch two collectors compete, open the page in two browser windows and switch
 
 ## Verify the backend
 
-Run in `backend/`. Tests use temporary SQLite files, separate from the local demo.
+Run in `server/`. Tests use temporary SQLite files, separate from the local demo.
 
 ```sh
 uv run --locked pytest -q
@@ -64,11 +64,11 @@ uv run --locked ruff check
 uv run --locked ruff format --check
 ```
 
-The [auction tests](backend/tests/test_auction.py) exercise a 100-request burst, stale reads, lock contention, extension boundaries and rollback. The [reward tests](backend/tests/test_rewards.py) inject database failures and change the XP rule while awards are pending. The [stream tests](backend/tests/test_events.py) check delivery after commit and recovery when a notification cannot be scheduled. The [administrator tests](backend/tests/test_admin.py) cover validation, simultaneous changes and a failed audit write.
+The [auction tests](server/tests/test_auction.py) exercise a 100-request burst, stale reads, lock contention, extension boundaries and rollback. The [reward tests](server/tests/test_rewards.py) inject database failures and change the XP rule while awards are pending. The [stream tests](server/tests/test_events.py) check delivery after commit and recovery when a notification cannot be scheduled. The [administrator tests](server/tests/test_admin.py) cover validation, simultaneous changes and a failed audit write.
 
 ## Verify the client
 
-From `client/`, run `npm test` and `npm run build`. For browser tests, run `npm run test:e2e` with a Playwright Chromium browser installed, or `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` to use an installed Chrome. Playwright starts loopback-only servers and uses a temporary database; it does not reset `backend/auction.db`.
+From `client/`, run `npm test` and `npm run build`. For browser tests, run `npm run test:e2e` with a Playwright Chromium browser installed, or `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` to use an installed Chrome. Playwright starts loopback-only servers and uses a temporary database; it does not reset `server/auction.db`.
 
 ## Rules and assumptions
 

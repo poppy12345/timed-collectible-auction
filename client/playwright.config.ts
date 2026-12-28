@@ -12,7 +12,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'uv run --locked python -m tests.browser_server',
-      cwd: '../backend',
+      cwd: '../server',
       url: 'http://127.0.0.1:8101/api/auctions/auc_001',
       gracefulShutdown: { signal: 'SIGINT', timeout: 5000 },
     },
