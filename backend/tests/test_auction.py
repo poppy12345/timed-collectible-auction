@@ -25,6 +25,7 @@ def test_seeded_auction(client):
     assert item["min_increment"] == 50_000
     assert snapshot["bids"] == []
     assert [user["xp"] for user in snapshot["users"]] == [120, 340]
+    assert snapshot["xp_per_bid"] == 10
     end = datetime.fromisoformat(item["ends_at"])
     assert (end - datetime.fromisoformat(snapshot["server_time"])).total_seconds() == 300
 
@@ -199,6 +200,34 @@ def test_reset_demo(client, engine, clock):
     assert bid(client, 950_000).status_code == 201
     reset_demo(engine, clock())
     assert client.get(URL).json() == before
+
+
+def test_reseed_upgrades_previous_schema(client, engine, clock):
+    before = client.get(URL).json()
+    # Recreate a demo file seeded before configurable XP, including an awarded bid.
+    with engine.begin() as conn:
+        for table in ("xp_awards", "bids", "xp_rule_changes", "admins"):
+            conn.exec_driver_sql(f"DROP TABLE {table}")
+        conn.exec_driver_sql("""CREATE TABLE bids (
+            id INTEGER PRIMARY KEY,
+            auction_id TEXT NOT NULL REFERENCES auctions(id),
+            user_id TEXT NOT NULL REFERENCES users(id),
+            amount INTEGER NOT NULL CHECK(amount > 0),
+            accepted_at_ms INTEGER NOT NULL,
+            UNIQUE (auction_id, amount)
+        ) STRICT""")
+        conn.exec_driver_sql("""CREATE TABLE xp_awards (
+            bid_id INTEGER PRIMARY KEY REFERENCES bids(id),
+            awarded_at_ms INTEGER NOT NULL
+        ) STRICT""")
+        conn.exec_driver_sql(
+            "INSERT INTO bids (auction_id, user_id, amount, accepted_at_ms) VALUES (?, ?, ?, ?)",
+            ("auc_001", "user_1", 950_000, clock()),
+        )
+        conn.exec_driver_sql("INSERT INTO xp_awards VALUES (1, ?)", (clock(),))
+    reset_demo(engine, clock())
+    assert client.get(URL).json() == before
+    assert bid(client, 950_000).status_code == 201
 
 
 def test_snapshot_keeps_original_view_during_late_bid(client, engine, clock):

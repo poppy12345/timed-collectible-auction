@@ -1,8 +1,10 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 MAX_BID = 1_000_000_000_000
+MAX_XP_PER_BID = 1_000
+MAX_REASON_LENGTH = 200
 
 
 class BidRequest(BaseModel):
@@ -50,6 +52,7 @@ class Snapshot(BaseModel):
     auction: Auction
     bids: list[Bid]
     users: list[User]
+    xp_per_bid: int
 
 
 class Accepted(BaseModel):
@@ -58,6 +61,34 @@ class Accepted(BaseModel):
     minimum_next_bid: int | None
     ends_at: str
     extended_by_seconds: int
+
+
+class XpRuleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    admin_id: str = Field(min_length=1)
+    xp_per_bid: int = Field(strict=True, ge=0, le=MAX_XP_PER_BID)
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_REASON_LENGTH)
+    ]
+
+
+class Admin(BaseModel):
+    admin_id: str
+    username: str
+
+
+class XpRuleChange(BaseModel):
+    id: int
+    xp_per_bid: int
+    previous_xp_per_bid: int | None
+    changed_by: Admin | None
+    reason: str
+    changed_at: str
+
+
+class XpRule(BaseModel):
+    xp_per_bid: int
+    changes: list[XpRuleChange]
 
 
 class ErrorDetail(BaseModel):

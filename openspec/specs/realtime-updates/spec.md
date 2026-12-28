@@ -27,3 +27,8 @@ Open clients SHALL refresh after a committed change and recover from dropped not
 - **WHEN** the synchronous bid handler and dedicated XP thread each commit
 - **THEN** both schedule notifications on the event loop and the client refreshes the price and XP
 - **AND** a closed stream or unavailable hub cannot reverse a commit or turn a successful bid into an error
+
+#### Scenario: R5 Administrator changes the XP rule
+- **WHEN** an administrator commits a new XP per bid while auction pages are open
+- **THEN** every open auction stream signals a refresh and the pages show the new value without reloading
+- **AND** a rejected request or a value already in force sends no signal

@@ -21,7 +21,9 @@ def award(engine: Engine, bid_id: int, clock: Clock) -> bool:
         if not receipt.rowcount:
             return False
         updated = conn.exec_driver_sql(
-            "UPDATE users SET xp = xp + 10 WHERE id = (SELECT user_id FROM bids WHERE id = ?)",
+            """UPDATE users SET xp = xp + c.xp_per_bid
+               FROM bids AS b JOIN xp_rule_changes AS c ON c.id = b.xp_rule_change_id
+               WHERE b.id = ? AND users.id = b.user_id""",
             (bid_id,),
         )
         if updated.rowcount != 1:

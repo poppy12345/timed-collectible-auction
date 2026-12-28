@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from sqlalchemy import Connection, Engine
+from sqlalchemy import Connection, Engine, Row
 
 from .contracts import MAX_BID, Accepted, AuctionError, Bid, BidRequest, Snapshot
 from .db import transaction
@@ -25,6 +25,13 @@ def get_item(conn: Connection, auction_id: str):
     return item
 
 
+def current_rule(conn: Connection) -> Row:
+    """The newest audit entry is the rule in force."""
+    return conn.exec_driver_sql(
+        "SELECT id, xp_per_bid FROM xp_rule_changes ORDER BY id DESC LIMIT 1"
+    ).one()
+
+
 def snapshot(engine: Engine, auction_id: str, clock: Clock) -> Snapshot:
     with transaction(engine) as conn:
         item = dict(get_item(conn, auction_id))
@@ -42,6 +49,7 @@ def snapshot(engine: Engine, auction_id: str, clock: Clock) -> Snapshot:
             for b in history
         ]
         users = conn.exec_driver_sql("SELECT * FROM users ORDER BY id").mappings().all()
+        xp_per_bid = current_rule(conn).xp_per_bid
     current = bids[0].amount if bids else None
     deadline = item.pop("ends_at_ms")
     ended = now >= deadline
@@ -63,6 +71,7 @@ def snapshot(engine: Engine, auction_id: str, clock: Clock) -> Snapshot:
             },
             "bids": bids,
             "users": [dict(user) for user in users],
+            "xp_per_bid": xp_per_bid,
         }
     )
 
@@ -115,9 +124,11 @@ def place_bid(engine: Engine, auction_id: str, offer: BidRequest, clock: Clock) 
                 minimum_next_bid=required,
                 ends_at=timestamp(deadline),
             )
+        # Holding the write lock, the bid owes whatever rule committed before it.
         row = conn.exec_driver_sql(
-            "INSERT INTO bids (auction_id, user_id, amount, accepted_at_ms) VALUES (?, ?, ?, ?)",
-            (auction_id, offer.user_id, offer.amount, now),
+            """INSERT INTO bids (auction_id, user_id, amount, xp_rule_change_id, accepted_at_ms)
+               VALUES (?, ?, ?, ?, ?)""",
+            (auction_id, offer.user_id, offer.amount, current_rule(conn).id, now),
         )
         extension = 30 if deadline - now <= 30_000 else 0
         if extension:

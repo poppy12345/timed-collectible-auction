@@ -39,5 +39,5 @@ export type Auction = {
   outcome: 'SOLD' | 'UNSOLD' | null
   winner: { user_id: string; username: string } | null
 }
-export type Snapshot = { server_time: string; auction: Auction; bids: Bid[]; users: User[] }
+export type Snapshot = { server_time: string; auction: Auction; bids: Bid[]; users: User[]; xp_per_bid: number }
 export const endpoint = '/api/auctions/auc_001'
