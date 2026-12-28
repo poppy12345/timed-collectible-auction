@@ -11,8 +11,20 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException
 
+from .admin import change_rule, read_rule
 from .auction import Clock, get_item, place_bid, rupiah, snapshot
-from .contracts import MAX_BID, Accepted, AuctionError, BidRequest, ErrorResponse, Snapshot
+from .contracts import (
+    MAX_BID,
+    MAX_REASON_LENGTH,
+    MAX_XP_PER_BID,
+    Accepted,
+    AuctionError,
+    BidRequest,
+    ErrorResponse,
+    Snapshot,
+    XpRule,
+    XpRuleRequest,
+)
 from .db import DEMO_PATH, database, now_ms, transaction
 from .events import AuctionEvents
 from .rewards import run_worker
@@ -46,7 +58,10 @@ def create_app(
 
     app = FastAPI(title="Timed collectible auction", lifespan=lifespan)
 
-    errors = {code: {"model": ErrorResponse} for code in (404, 422, 500, 503)}
+    def documented(*codes):
+        return {code: {"model": ErrorResponse} for code in codes}
+
+    errors = documented(404, 422, 500, 503)
 
     @app.get("/api/auctions/{auction_id}", responses=errors)
     def read_auction(auction_id: str) -> Snapshot:
@@ -76,6 +91,17 @@ def create_app(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    @app.get("/api/admin/xp-rule", responses=documented(500, 503))
+    def read_xp_rule() -> XpRule:
+        return read_rule(engine)
+
+    @app.put("/api/admin/xp-rule", responses=documented(403, 422, 500, 503))
+    def update_xp_rule(change: XpRuleRequest) -> XpRule:
+        result, changed = change_rule(engine, change, clock)
+        if changed:
+            app.state.hub.notify_all()
+        return result
+
     register_errors(app)
     return app
 
@@ -95,14 +121,23 @@ def register_errors(app: FastAPI):
         return response
 
     @app.exception_handler(RequestValidationError)
-    async def invalid_bid(request, exc):
+    async def invalid_request(request, exc):
+        if request.url.path.startswith("/api/admin/"):
+            code, fallback = "INVALID_XP_RULE", "Provide a valid JSON XP rule."
+            messages = {
+                "admin_id": "Choose an administrator.",
+                "xp_per_bid": f"Enter a whole number of XP from 0 to {MAX_XP_PER_BID:,}.",
+                "reason": f"Give a reason of 1 to {MAX_REASON_LENGTH} characters.",
+            }
+        else:
+            code, fallback = "INVALID_BID", "Provide a valid JSON bid."
+            messages = {
+                "amount": f"Enter a whole IDR amount between {rupiah(1)} and {rupiah(MAX_BID)}.",
+                "user_id": "Choose a bidder.",
+            }
         location = exc.errors()[0]["loc"]
-        field = location[-1] if location and location[-1] in ("user_id", "amount") else None
-        message = {
-            "amount": f"Enter a whole IDR amount between {rupiah(1)} and {rupiah(MAX_BID)}.",
-            "user_id": "Choose a bidder.",
-        }.get(field, "Provide a valid JSON bid.")
-        return failure(AuctionError(422, "INVALID_BID", message, field))
+        field = location[-1] if location and location[-1] in messages else None
+        return failure(AuctionError(422, code, messages.get(field, fallback), field))
 
     @app.exception_handler(OperationalError)
     async def database_error(request, exc):

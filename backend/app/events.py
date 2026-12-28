@@ -23,6 +23,17 @@ class AuctionEvents:
         for ready in self.subscribers.get(auction_id, ()):
             ready.set()
 
+    def notify_all(self) -> None:
+        try:
+            self.loop.call_soon_threadsafe(self._signal_all)
+        except RuntimeError:
+            log.exception("Could not schedule refresh for all auctions")
+
+    def _signal_all(self) -> None:
+        for listeners in self.subscribers.values():
+            for ready in listeners:
+                ready.set()
+
     async def subscribe(self, auction_id: str) -> AsyncIterator[str]:
         ready = asyncio.Event()
         listeners = self.subscribers.setdefault(auction_id, set())

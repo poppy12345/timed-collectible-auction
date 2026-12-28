@@ -71,3 +71,32 @@ async def test_no_signal_after_rollback(engine, clock):
             with pytest.raises(TimeoutError):
                 await asyncio.wait_for(anext(stream), timeout=0.05)
         await stream.aclose()
+
+
+@pytest.mark.anyio
+async def test_rule_change_signals_every_auction_once_committed(engine, clock):
+    app = create_app(engine, clock, worker=False)
+    async with app.router.lifespan_context(app):
+        auctions = ["auc_001", "auc_002"]
+        streams = [app.state.hub.subscribe(auction) for auction in auctions]
+        for stream in streams:
+            await anext(stream)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as api:
+
+            async def change(admin_id):
+                rule = {"admin_id": admin_id, "xp_per_bid": 25, "reason": "Stream test"}
+                return (await api.put("/api/admin/xp-rule", json=rule)).status_code
+
+            assert await change("admin_1") == 200
+            for stream, auction in zip(streams, auctions, strict=True):
+                notice = await asyncio.wait_for(anext(stream), timeout=3)
+                assert json.loads(notice.split("data: ")[1]) == {"auction_id": auction}
+            assert (await api.get("/api/auctions/auc_001")).json()["xp_per_bid"] == 25
+
+            assert await change("user_1") == 403
+            assert await change("admin_1") == 200
+            for stream in streams:
+                with pytest.raises(TimeoutError):
+                    await asyncio.wait_for(anext(stream), timeout=0.05)
+        for stream in streams:
+            await stream.aclose()

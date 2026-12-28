@@ -6,13 +6,14 @@ type Props = {
   userId: string
   minimum: number | null
   leading: boolean
+  xpPerBid: number
   expired: boolean
   pending: boolean
   setPending: (pending: boolean) => void
   refresh: () => Promise<void>
 }
 
-export function BidForm({userId, minimum, leading, expired, pending, setPending, refresh}: Props) {
+export function BidForm({userId, minimum, leading, xpPerBid, expired, pending, setPending, refresh}: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState('')
   const value = draft ?? (minimum === null ? '' : digits(minimum))
@@ -87,7 +88,8 @@ export function BidForm({userId, minimum, leading, expired, pending, setPending,
       <Icon size={20} strokeWidth={2.4} aria-hidden />{label}
     </button>
     <div className="reward"><Zap size={15} fill="currentColor" aria-hidden />
-      {leading ? 'Bid accepted. You’re the highest bidder.' : <>Earn <b>+10 XP</b> per successful bid</>}
+      {leading ? 'Bid accepted. You’re the highest bidder.' : xpPerBid
+        ? <>Earn <b>+{xpPerBid} XP</b> per successful bid</> : 'Bids currently earn no XP'}
     </div>
   </form>
 }

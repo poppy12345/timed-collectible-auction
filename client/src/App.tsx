@@ -154,7 +154,8 @@ export default function App() {
                 <p>This auction has ended.</p>
               </div> :
                 <BidForm key={userId} userId={userId} minimum={item.minimum_next_bid} leading={leading}
-                  pending={pending} setPending={setPending} expired={timer.expired} refresh={refresh} />}
+                  xpPerBid={view.xp_per_bid} pending={pending} setPending={setPending}
+                  expired={timer.expired} refresh={refresh} />}
             </section>
           </div>
           <BidHistory data={view} userId={userId} />

@@ -128,3 +128,18 @@ test('a missed extension restores bidding at local zero without a reload', async
   await expect(page.getByLabel('Your bid')).toHaveValue('1.050.000')
   await expect(page.getByRole('button',{name:'Place bid'})).toBeEnabled()
 })
+
+test('an XP rule change reaches the open page and the next bid', async ({page,request}) => {
+  const change = (xp_per_bid: number) =>
+    request.put('/api/admin/xp-rule', {data:{admin_id:'admin_1', xp_per_bid, reason:'Browser test'}})
+  await page.goto('/')
+  await expect(page.getByText('Live auction')).toBeVisible()
+  const reward = page.locator('.reward')
+  await expect(reward).toHaveText('Earn +10 XP per successful bid')
+  expect((await change(0)).ok()).toBe(true)
+  await expect(reward).toHaveText('Bids currently earn no XP')
+  expect((await change(25)).ok()).toBe(true)
+  await expect(reward).toHaveText('Earn +25 XP per successful bid')
+  await page.getByRole('button',{name:'Place bid'}).click()
+  await expect(page.getByText('145 XP')).toBeVisible()
+})

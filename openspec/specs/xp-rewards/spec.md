@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Award 10 XP for each accepted bid independently and recover reliably from failures.
+Award the configured XP for each accepted bid independently and recover reliably from failures.
 
 ## Requirements
 
-### Requirement: Award 10 XP independently
-Each accepted bid SHALL entitle its bidder to exactly 10 XP. The response SHALL be independent of the worker completing the award.
+### Requirement: Award the configured XP independently
+Each accepted bid SHALL entitle its bidder to exactly the XP per bid in force when the bid was accepted, which is 10 XP unless an administrator has changed it. A later change SHALL NOT alter that amount. The response SHALL be independent of the worker completing the award.
 
 #### Scenario: X1 Success followed by a higher bid
 - **WHEN** two collectors each bid successfully and the worker catches up
@@ -29,3 +29,13 @@ Each accepted bid SHALL entitle its bidder to exactly 10 XP. The response SHALL 
 - **WHEN** a valid late bid commits and the worker attempts to issue the award
 - **THEN** the bidder receives 201, the deadline is extended and the bid remains discoverable without a receipt
 - **AND** recovery grants 10 XP exactly once without replaying the bid
+
+#### Scenario: X5 Rule changes while an award is pending
+- **GIVEN** the worker is paused and user_1 has a bid accepted under the 10 XP rule
+- **WHEN** an administrator sets 25 XP and user_2 then bids successfully
+- **THEN** once the worker catches up, user_1 gains 10 XP and user_2 gains 25 XP
+
+#### Scenario: X6 Bid waits for the write lock during a change
+- **GIVEN** a bid is waiting for the write lock held by a change to 25 XP
+- **WHEN** the change commits and the bid is then accepted
+- **THEN** the bid earns 25 XP

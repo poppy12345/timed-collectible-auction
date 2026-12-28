@@ -38,3 +38,12 @@ The countdown SHALL visibly enlarge during the final five seconds and adapt to a
 #### Scenario: V5 Recover after a missed extension
 - **WHEN** an expiry check returns ACTIVE with a later deadline
 - **THEN** the timer resumes, stale expiry checks are cancelled and eligible bidders can submit again
+
+### Requirement: Show the XP reward
+The bid form SHALL show the XP per bid in force for a bidder who is not leading and SHALL update after a rule change without a page reload.
+
+#### Scenario: V6 Reward follows the rule
+- **GIVEN** the XP per bid is set to 25
+- **WHEN** a bidder who is not leading views the auction
+- **THEN** the form says a successful bid earns +25 XP
+- **AND** with the rule at 0 the form says bids currently earn no XP
